@@ -1578,6 +1578,7 @@ class LevelCreator:
                         "is_target": False,
                         "is_guard": False,
                         "is_player": False,
+                        "check_trespass": False,
                         "rotation": 0
                     }
                 
@@ -1586,7 +1587,7 @@ class LevelCreator:
         
         
         if self.selected_npc is not None:
-            for param in ["is_target", "is_guard", "is_player"]:
+            for param in ["is_target", "is_guard", "is_player", "check_trespass"]:
                 widget: Checkbox = Checkbox.all_widgets[param]
                 
                 if widget.clicked:
@@ -1648,6 +1649,7 @@ class LevelCreator:
                     Checkbox.all_widgets["is_target"].value = npc.get("is_target", False)
                     Checkbox.all_widgets["is_guard"].value = npc.get("is_guard", False)
                     Checkbox.all_widgets["is_player"].value = npc.get("is_player", False)
+                    Checkbox.all_widgets["check_trespass"].value = npc.get("check_trespass", False)
                     
                     self.selected_npc = npc
                     self.is_placing_npc = True

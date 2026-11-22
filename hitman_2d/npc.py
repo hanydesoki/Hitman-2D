@@ -65,6 +65,12 @@ class CompromiseInfo(TypedDict):
     disguise: str
     room_id: str
     
+class TrespassInfo(TypedDict):
+    time: int
+    room_id: str
+    disguise: str
+    count: int
+    
 class GameCharacter:
     
     drag_speed: float = 0.6
@@ -82,6 +88,7 @@ class GameCharacter:
         room_id: str,
         floor_id: str,
         is_target: bool = False,
+        check_trespass: bool = False,
         paths: list[NPCPathData] = None,
         
         weapon: "Weapon" | None = None
@@ -95,6 +102,7 @@ class GameCharacter:
         self.room_id = room_id
         self.floor_id = floor_id
         self.is_target = is_target
+        self.check_trespass = check_trespass
         self.original_path: list[NPCPathData] = paths or []
         self.paths: list[NPCPathData] = self.original_path[:]
         self.weapon = weapon
@@ -137,6 +145,8 @@ class GameCharacter:
         self.just_spotted_player_long_term: bool = False
         
         self.just_spotted_body_found: NPC = None
+        
+        self.just_spotted_trespass: bool = False
         
         self.player_tracked: bool = False
         
@@ -622,48 +632,46 @@ class GameCharacter:
         # print(self.current_pathfinding)
         
         # Remove unecessary path point so the player will move straight to main the objective if in sight
-        cleaned_pathfinding: list[pygame.Rect] = []
-        
-        iteration = -1
-        
-        max_iteration = len(self.current_pathfinding) + 1
-        
-        try_i = 0
-        
-        while iteration != 0 and try_i < max_iteration:
-            try_i += 1
-            # print(random.random(), iteration, try_i)
-            rect_start = self.rect if len(cleaned_pathfinding) == 0 else cleaned_pathfinding[-1]
+        if len(self.current_pathfinding) >= 3:
+            cleaned_pathfinding: list[pygame.Rect] = []
+            iteration = -1
+            max_iteration = len(self.current_pathfinding) + 1
+            try_i = 0
+            
+            while iteration != 0 and try_i < max_iteration:
+                try_i += 1
+                # print(random.random(), iteration, try_i)
+                rect_start = self.rect if len(cleaned_pathfinding) == 0 else cleaned_pathfinding[-1]
 
-            for i, path_rect in enumerate(self.current_pathfinding[::-1]):
-                collided: bool = False
-                for _, __, furniture_rect in self.current_room["furnitures"]:
-                    # Furniture rectangle are inflated in the raycast check to avoid NPC being stuck for a few seconds
-                    inflated_furniture_rect = furniture_rect.inflate(TILE_SIZE // 2, TILE_SIZE // 2)
+                for i, path_rect in enumerate(self.current_pathfinding[::-1]):
+                    collided: bool = False
+                    for _, __, furniture_rect in self.current_room["furnitures"]:
+                        # Furniture rectangle are inflated in the raycast check to avoid NPC being stuck for a few seconds
+                        inflated_furniture_rect = furniture_rect.inflate(TILE_SIZE // 2, TILE_SIZE // 2)
+                        
+                        if (
+                            self.segment_intersect_rect(*rect_start.topleft, *path_rect.topleft, rect=inflated_furniture_rect)
+                            or
+                            self.segment_intersect_rect(*rect_start.topright, *path_rect.topright, rect=inflated_furniture_rect)
+                            or
+                            self.segment_intersect_rect(*rect_start.bottomleft, *path_rect.bottomleft, rect=inflated_furniture_rect)
+                            or
+                            self.segment_intersect_rect(*rect_start.bottomright, *path_rect.bottomright, rect=inflated_furniture_rect)
+                                                    
+                        ): 
+                            collided = True
+                            break
                     
-                    if (
-                        self.segment_intersect_rect(*rect_start.topleft, *path_rect.topleft, rect=inflated_furniture_rect)
-                        or
-                        self.segment_intersect_rect(*rect_start.topright, *path_rect.topright, rect=inflated_furniture_rect)
-                        or
-                        self.segment_intersect_rect(*rect_start.bottomleft, *path_rect.bottomleft, rect=inflated_furniture_rect)
-                        or
-                        self.segment_intersect_rect(*rect_start.bottomright, *path_rect.bottomright, rect=inflated_furniture_rect)
-                                                
-                    ): 
-                        collided = True
+                    
+                    if collided:
+                        continue
+                    else:
+                        iteration = i
+                        cleaned_pathfinding.append(path_rect)
                         break
-                
-                
-                if collided:
-                    continue
-                else:
-                    iteration = i
-                    cleaned_pathfinding.append(path_rect)
-                    break
-                
-        if cleaned_pathfinding:
-            self.current_pathfinding = cleaned_pathfinding
+                    
+            if cleaned_pathfinding:
+                self.current_pathfinding = cleaned_pathfinding
         
     def swap_disguise(self, other: "GameCharacter", **focus_position) -> None:
         # print("swap")
@@ -795,15 +803,18 @@ class NPC(GameCharacter):
     all_npcs: list["NPC"] = []
     
     TIME_TO_LOSE_SIGHT: int = 3
+    TIME_TO_RECHECK_TRESSPASS: int = 15
     
-    def __init__(self, game, x, y, rotation, disguise, character, room_id, floor_id, is_target = False, paths = None, weapon = None):
-        super().__init__(game, x, y, rotation, disguise, character, room_id, floor_id, is_target, paths, weapon)
+    def __init__(self, game, x, y, rotation, disguise, character, room_id, floor_id, is_target=False, check_trespass=False, paths=None, weapon=None):
+        super().__init__(game, x, y, rotation, disguise, character, room_id, floor_id, is_target, check_trespass, paths, weapon)
         
         self._current_state = NPCState.initial_loop
         
         self.all_npcs.append(self)
         
         self.compromise_infos: dict[str, CompromiseInfo] = {}
+        
+        self.trespass_infos: dict[str, TrespassInfo] = {}
         
     def compromise_player(self, update_time: bool = True) -> None:
         if self.game.player.disguise["name"] not in self.compromise_infos:
@@ -1052,7 +1063,35 @@ class NPC(GameCharacter):
                 
                 self.just_spotted_body_found = npc
                 break
+            
+    def manage_spot_trespassing(self) -> None:
+        self.just_spotted_trespass = False
+        if not self.check_trespass: return
+        
+        if (
+            self.game.player.is_trespassing()
+            and (
+                    self.game.player.disguise["name"] not in self.trespass_infos
+                    or (
+                        self.game.player.disguise["name"] in self.trespass_infos
+                        and (time.time() - self.trespass_infos[self.game.player.disguise["name"]]["time"]) > self.TIME_TO_RECHECK_TRESSPASS
+                    )
+                )
+            and self.can_see_point(self.game.player.rect.center)
+            ):
+            if self.trespass_infos.get(self.game.player.disguise["name"], None) is None:
+                self.trespass_infos[self.game.player.disguise["name"]] = {
+                    "count": 1,
+                    "disguise": self.game.player.disguise["name"],
+                    "room_id": self.game.player.room_id,
+                    "time": time.time()
+                }
+            else:
+                self.trespass_infos[self.game.player.disguise["name"]]["count"] += 1
+                self.trespass_infos[self.game.player.disguise["name"]]["time"] = time.time()
 
+            self.just_spotted_trespass = True
+            
             
     def draw(self) -> None:
         super().draw()
@@ -1070,6 +1109,7 @@ class NPC(GameCharacter):
     def update(self):
         self.manage_spot_player_actions()
         self.manage_spot_body_found()
+        self.manage_spot_trespassing()
         self.manage_npc_behaviour()
         self.manage_pathfinding()
         self.manage_body_dragged()
@@ -1102,12 +1142,18 @@ class Civilian(NPC):
             
         return True
     
-    def manage_spot_body_found(self):
+    def manage_spot_body_found(self) -> None:
         super().manage_spot_body_found()
         
         if self.just_spotted_body_found is not None:
             self.bubble_popup_manager.popup(self.just_spotted_body_found.inconsious_surf, duration=60 * 3)
             self.bubble_popup_manager.popup("I just found someone on the floor!", duration=60 * 3)
+            
+    def manage_spot_trespassing(self) -> None:
+        super().manage_spot_trespassing()
+        
+        if self.just_spotted_trespass:
+            self.bubble_popup_manager.popup("Excuse me? You are not supposed to be there...", duration=60 * 3)
 
 
 
@@ -1115,6 +1161,11 @@ class Guard(NPC):
     
     MIN_DIST_AGGRO_PLAYER = 30
     MAX_DIST_AGGRO_PLAYER = 100
+    
+    def __init__(self, game, x, y, rotation, disguise, character, room_id, floor_id, is_target=False, check_trespass=False, paths=None, weapon=None):
+        super().__init__(game, x, y, rotation, disguise, character, room_id, floor_id, is_target, check_trespass, paths, weapon)
+        
+        self.check_trespass = True
     
     def manage_npc_behaviour(self) -> bool:
         
@@ -1171,6 +1222,12 @@ class Guard(NPC):
         if self.just_spotted_body_found is not None:
             self.bubble_popup_manager.popup(self.just_spotted_body_found.inconsious_surf, duration=60)
             self.bubble_popup_manager.popup("Hey are you ok?", duration=60)
+            
+    def manage_spot_trespassing(self) -> None:
+        super().manage_spot_trespassing()
+        
+        if self.just_spotted_trespass:
+            self.bubble_popup_manager.popup("Hey!\nYou got no business here!\nGet lost!", duration=60 * 3)
         
     def update(self):
         super().update()
@@ -1183,8 +1240,8 @@ class Player(GameCharacter):
     MAX_NPC_INTERACTION_DISTANCE: float = 40
     MIN_NPC_INTERACTION_DISTANCE: float = 10
 
-    def __init__(self, game, x, y, rotation, disguise, character, room_id, floor_id, is_target = False, paths = None, weapon = None):
-        super().__init__(game, x, y, rotation, disguise, character, room_id, floor_id, is_target, paths, weapon)
+    def __init__(self, game, x, y, rotation, disguise, character, room_id, floor_id, is_target = False, check_trespass=False, paths=None, weapon=None):
+        super().__init__(game, x, y, rotation, disguise, character, room_id, floor_id, is_target, check_trespass, paths, weapon)
         
         self.available_actions: AvailableActions = {}
         self.action_menu_index: int = None
@@ -1557,6 +1614,10 @@ class Player(GameCharacter):
                 self.game.camera.convert_pos((x, y)),
                 2
             )
+            
+    def is_trespassing(self) -> bool:
+        return self.disguise["name"] not in self.current_room["allowed_disguises"]
+    
 
     
 class NPCState(int, Enum):
@@ -1566,7 +1627,7 @@ class NPCState(int, Enum):
     heard_a_sound = 3
     investigating_sound = 4
     search_area = 5
-    follow_tresspassing_player = 6
+    follow_trespassing_player = 6
     escort_mode_out = 7
     npc_talking = 8
     going_for_throw_up = 9

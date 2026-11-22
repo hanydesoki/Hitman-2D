@@ -2,7 +2,7 @@ from typing import TypedDict, NotRequired
 from enum import Enum
 
 SCREEN_SIZE = (0, 0)
-SCREEN_SIZE = (800, 600)
+# SCREEN_SIZE = (800, 600)
 SCREEN_WIDTH, SCREEN_HEIGHT = SCREEN_SIZE
 
 FPS = 60
@@ -136,7 +136,13 @@ MENU_LAYOUT: dict[str, dict[str, dict]] = {
             "type": "checkbox",
             "label": "Is guard",
             "default_value": False
-        }  
+        },
+       
+       "check_trespass": {
+            "type": "checkbox",
+            "label": "Check trespassing",
+            "default_value": False
+        }, 
     },
     "npc_path": {
         "add_path": {
@@ -208,6 +214,7 @@ class NPCData(TypedDict):
     is_target: NotRequired[bool]
     is_player: NotRequired[bool]
     is_guard: NotRequired[bool]
+    check_trespass: NotRequired[bool]
     path: list[NPCPathData]
     
 class FoodData(TypedDict):

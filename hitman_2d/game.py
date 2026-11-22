@@ -39,6 +39,7 @@ class Room(TypedDict):
     containers: list[Container]
     rect: pygame.Rect
     pathfinding_grid: list[list[int]]
+    allowed_disguises: set[str]
     foods: list[Food]
 
 
@@ -273,7 +274,8 @@ class Game:
                     "containers": room_containers,
                     "foods": room_foods,
                     "rect": pygame.Rect(*room_position, pixel_width, pixel_height),
-                    "pathfinding_grid": pathfinding_grid
+                    "pathfinding_grid": pathfinding_grid,
+                    "allowed_disguises": set([disguise.split(os.path.sep)[-2] for disguise in room_data.get("allowed_disguises", [])])
                 }
                 
                 self.level_rooms[floor_level][room_id] = room
@@ -411,8 +413,11 @@ class Game:
                             is_target=is_target,
                             room_id=room_id,
                             floor_id=floor_level,
-                            paths=npc_paths
+                            paths=npc_paths,
+                            check_trespass=npc_data.get("check_trespass", False)
                         )
+                        
+                        # print(npc_data.get("check_trespass", False))
                         
                         
                         if is_player and self.player is None:
