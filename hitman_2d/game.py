@@ -18,6 +18,7 @@ from .door import Door, DoorSurfaces
 from .food import Food
 from .container import Container
 from .scheduler import Scheduler
+from .rating_system import RatingSystem
 
 
 class Room(TypedDict):
@@ -78,6 +79,8 @@ class Game:
         self.camera: Camera = Camera()
         
         self.current_floor: str = "0"
+        
+        self.rating_system = RatingSystem(self)
         
         self.fonts: dict[str, pygame.Font] = {
             "player_actions": pygame.font.SysFont("Arial", 25),
@@ -479,6 +482,8 @@ class Game:
             text_surf = self.fonts["player_actions"].render(text, True, "lightblue" if is_selected_action else "white")
             self.window.blit(text_surf, (10, top))
             top += text_surf.get_height() + 10
+            
+        self.rating_system.draw()
         
     def draw_foods(self) -> None:
         for room in self.level_rooms[self.current_floor].values():
@@ -548,6 +553,7 @@ class Game:
         self.scheduler.update()
         self.manage_npcs(all_events=all_events)
         self.manage_doors()
+        self.rating_system.update()
         
     def run(self) -> None:
         while self.run_loop:

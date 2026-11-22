@@ -14,6 +14,7 @@ from .bubble_popup_manager import BubblePopupManager
 from .utilities import find_all_paths, get_from_dict
 from .geometry import segments_intersect
 from .settings import TILE_SIZE, ThrowUpAreaData
+from .rating_system import EventName
 
 
 if TYPE_CHECKING: # Always false: Avoid circular loop so we can use it as type hinting
@@ -751,6 +752,10 @@ class GameCharacter:
         self.dragged_body.x, self.dragged_body.y = self.rect.center
         self.doing_illegal_action = True
         
+    def get_killed(self) -> None:
+        self.inconsious = True
+        self.alive = False
+        
     def is_valid_place(self, point: tuple[int, int]) -> bool:
         room_to_check: Room = None
         for room in self.game.level_rooms.get(self.floor_id, {}).values():
@@ -1039,6 +1044,9 @@ class NPC(GameCharacter):
             ):
                 self.just_spotted_player_long_term = True
                 
+                if current_compromise_info is None:
+                    self.game.rating_system.event_trigger(EventName.illegal_action)
+                
             self.compromise_player()
             
             if not self.player_tracked:
@@ -1062,10 +1070,12 @@ class NPC(GameCharacter):
                 npc.metadata["found_by"].add(self)
                 
                 self.just_spotted_body_found = npc
+                self.game.rating_system.event_trigger(EventName.body_found)
                 break
             
     def manage_spot_trespassing(self) -> None:
         self.just_spotted_trespass = False
+        if self.inconsious: return
         if not self.check_trespass: return
         
         if (
@@ -1089,9 +1099,15 @@ class NPC(GameCharacter):
             else:
                 self.trespass_infos[self.game.player.disguise["name"]]["count"] += 1
                 self.trespass_infos[self.game.player.disguise["name"]]["time"] = time.time()
-
+                
+            self.game.rating_system.event_trigger(EventName.trespassing)
             self.just_spotted_trespass = True
             
+    def get_killed(self):
+        super().get_killed()
+        
+        if not self.is_target:
+            self.game.rating_system.event_trigger(EventName.innocent_kill)  
             
     def draw(self) -> None:
         super().draw()
@@ -1470,6 +1486,7 @@ class Player(GameCharacter):
         
         def npc_hidden() -> None:
             body.hidden = True
+            self.game.rating_system.event_trigger(EventName.body_hidden)
         
         self.game.scheduler.add(task=npc_hidden, schedule=hide_time)
         
@@ -1532,7 +1549,10 @@ class Player(GameCharacter):
             elif pacification_type == 1: # Knock out
                 npc.sleeping == False
             elif pacification_type == 2: # Kill
-                self.alive = False 
+                npc.get_killed()
+                
+            if pacification_type != 2 and not npc.is_target:
+                self.game.rating_system.event_trigger(EventName.pacification)
                 
             npc.locked = False
         
