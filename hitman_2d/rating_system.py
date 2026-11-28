@@ -93,6 +93,9 @@ class RatingSystem:
         }
     }
     
+    EVENT_TEXT_STOP_TIME: int = 90
+    EVENT_TEXT_SPEED: float = -18.0
+    
     def __init__(self, game: Game):
         self.game = game
         
@@ -100,8 +103,13 @@ class RatingSystem:
         
         self.current_rating_grade_index: int = 0
         
+        self.event_text_queue: list[tuple[pygame.Surface, pygame.Rect]] = []
+        self.current_event_displayed: tuple[pygame.Surface, pygame.Rect] | None = None
+        self.event_text_stop_frame: int = 0
+        
         self.fonts: dict[str, pygame.Font] = {
             "rating_name": pygame.font.SysFont("Arial", 18),
+            "event": pygame.font.SysFont("Arial", 25, True)
         }
     
     def update_score_by_amount(self, amount: int) -> None:
@@ -128,6 +136,16 @@ class RatingSystem:
         if rating_event is None: return
         
         self.update_score_by_amount(rating_event["score"])
+        
+        text_surf = self.fonts["event"].render(
+            rating_event["display"],
+            True,
+            color="red" if rating_event["score"] > 0 else "white"
+        )
+        
+        text_rect = text_surf.get_rect(midleft=(self.game.window.get_width(), int(self.game.window.get_height() * 0.3)))
+        
+        self.event_text_queue.append((text_surf, text_rect))
         
         
     def draw_bar(self) -> None:
@@ -183,11 +201,40 @@ class RatingSystem:
         
         window.blit(rating_name_surf, rating_name_rect)
         
+    def draw_event_text(self) -> None:
+        if self.current_event_displayed:
+            surf, rect = self.current_event_displayed
+            self.game.window.blit(surf, rect)
+        
     def draw(self) -> None:
         self.draw_bar()
+        self.draw_event_text()
         
+    def manage_event_text(self) -> None:
+        if self.current_event_displayed is None and self.event_text_queue:
+            self.current_event_displayed = self.event_text_queue.pop(0)
+            self.event_text_stop_frame = 0
+            
+        if self.current_event_displayed is not None:
+            center_screen_x = int(self.game.window.get_width() // 2)
+            surf, rect = self.current_event_displayed
+            
+            if rect.centerx - center_screen_x > 5 or self.event_text_stop_frame > self.EVENT_TEXT_STOP_TIME:
+                rect.x += self.EVENT_TEXT_SPEED
+            else:
+                rect.centerx = center_screen_x
+                self.event_text_stop_frame += 1
+                
+            dist_from_center = abs(rect.centerx - center_screen_x)
+            
+            surf.set_alpha(max(0, 255 * (1 - dist_from_center / 200)))
+                
+            if rect.right < 0:
+                self.current_event_displayed = None
+                
+                
     def update(self) -> None:
-        pass
+        self.manage_event_text()
         
     @property
     def current_rating_grade(self) -> RatingGrade:
