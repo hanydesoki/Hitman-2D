@@ -1,5 +1,6 @@
 import os
 import json
+import random
 
 import pygame
 
@@ -19,6 +20,7 @@ from .food import Food
 from .container import Container
 from .scheduler import Scheduler
 from .rating_system import RatingSystem
+from .jukebox import JukeBox
 
 
 class Room(TypedDict):
@@ -45,6 +47,8 @@ class Room(TypedDict):
 
 
 class Game:
+    
+    TRACK_FOLDER = "Tracks"
     
     def __init__(self, level_path: str, asset_path: str):
         pygame.init()
@@ -81,6 +85,10 @@ class Game:
         self.current_floor: str = "0"
         
         self.rating_system = RatingSystem(self)
+        
+        self.jukebox = JukeBox()
+        
+        self.play_music("Vegas.ogg")
         
         self.fonts: dict[str, pygame.Font] = {
             "player_actions": pygame.font.SysFont("Arial", 25),
@@ -429,15 +437,9 @@ class Game:
                             self.level_rooms[floor_level][room_id]["npcs"].append(new_npc)
                         
                         all_npcs.remove(npc_data)
-                        
-                    
-                    
-                    
         
         self.current_floor = "0"
         
-        # print(self.level_rooms["0"]["0"])
-        # print(self.room_graph_links["0"])
         
     def manage_npcs(self, all_events: list[pygame.Event]) -> None:
         for room in self.level_rooms[self.current_floor].values():
@@ -460,6 +462,19 @@ class Game:
         # if pygame.key.get_pressed()[pygame.K_c]:
         #     for door in self.doors[self.current_floor]:
         #         door.cloose_door()
+        
+        
+    def manage_music(self) -> None:
+        if pygame.key.get_just_released()[pygame.K_m]:
+            self.play_music(random.choice(os.listdir(self.TRACK_FOLDER)))
+            
+        self.jukebox.update()
+        
+        
+    def play_music(self, track_name: str) -> None:
+        self.jukebox.play(
+            os.path.join(self.TRACK_FOLDER, track_name)
+        )
             
         
     def draw(self) -> None:
@@ -554,6 +569,7 @@ class Game:
         self.manage_npcs(all_events=all_events)
         self.manage_doors()
         self.rating_system.update()
+        self.manage_music()
         
     def run(self) -> None:
         while self.run_loop:

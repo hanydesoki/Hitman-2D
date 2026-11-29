@@ -1,4 +1,4 @@
-# import random
+import os
 import math
 import random
 import time
@@ -1107,7 +1107,9 @@ class NPC(GameCharacter):
         super().get_killed()
         
         if not self.is_target:
-            self.game.rating_system.event_trigger(EventName.innocent_kill)  
+            self.game.rating_system.event_trigger(EventName.innocent_kill)
+        else:
+            self.game.play_music("Apocalypse.ogg")
             
     def draw(self) -> None:
         super().draw()
