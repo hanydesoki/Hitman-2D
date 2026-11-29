@@ -171,6 +171,15 @@ MENU_LAYOUT: dict[str, dict[str, dict]] = {
     "exit": {}
 }
 
+MUSIC_PARAMS = {
+    "hostile_musics": {
+        "Action_in_Paris.ogg",
+        "Rocky_Mountains.ogg",
+        "Trouble_in_Vegas.ogg",
+        "The_Hacienda_Dispute.ogg"
+    }
+}
+
 
 class NPCActionType(int, Enum):
     wait = 0

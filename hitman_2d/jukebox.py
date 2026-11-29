@@ -37,6 +37,9 @@ class JukeBox:
             pygame.mixer.music.set_volume(self.BASE_VOLUME)
             self.next_track = None
             self.next_track_time = None
+            self.current_track_playing = track_path
+            
+            pygame.mixer.music.set_endevent()
             
         # elif self.next_track is not None and self.next_track_time is not None:
         elif self.fadeout_time:
@@ -46,4 +49,10 @@ class JukeBox:
             if time_remaining < 0:
                 self.next_track_time = None
                 self.fadeout_time = None
+                self.current_track_playing = None
+                
+        if not pygame.mixer.music.get_busy():
+            self.next_track_time = None
+            self.fadeout_time = None
+            self.current_track_playing = None 
             

@@ -13,7 +13,7 @@ from .transition_value import TransitionValue, TransitionRotation
 from .bubble_popup_manager import BubblePopupManager
 from .utilities import find_all_paths, get_from_dict
 from .geometry import segments_intersect
-from .settings import TILE_SIZE, ThrowUpAreaData
+from .settings import TILE_SIZE, ThrowUpAreaData, MUSIC_PARAMS
 from .rating_system import EventName
 
 
@@ -1195,6 +1195,8 @@ class Guard(NPC):
             
         if self.just_spotted_player_long_term:
             self.bubble_popup_manager.popup("Hey what are you doing?!", 60 * 2, text_color="red")
+            if self.game.current_track_playing not in MUSIC_PARAMS["hostile_musics"]:
+                self.game.play_music(random.choice(list(MUSIC_PARAMS["hostile_musics"])))
             
         if self.player_tracked and not self.paths:
             for _ in range(10):
@@ -1619,15 +1621,15 @@ class Player(GameCharacter):
             )
         
         # Test line of sight mechanic
-        mouse_pos = pygame.mouse.get_pos()
-        mouse_pos_game = self.game.camera.reverse_pos(mouse_pos)
+        # mouse_pos = pygame.mouse.get_pos()
+        # mouse_pos_game = self.game.camera.reverse_pos(mouse_pos)
         
-        pygame.draw.line(
-            self.game.window, 
-            "green" if self.can_see_point(mouse_pos_game) else "red",
-            start_pos=self.game.camera.convert_pos((self.x, self.y)),
-            end_pos=mouse_pos,
-        )
+        # pygame.draw.line(
+        #     self.game.window, 
+        #     "green" if self.can_see_point(mouse_pos_game) else "red",
+        #     start_pos=self.game.camera.convert_pos((self.x, self.y)),
+        #     end_pos=mouse_pos,
+        # )
         
         for x, y, can_see in self._line_of_sight_points_debug:
             pygame.draw.circle(

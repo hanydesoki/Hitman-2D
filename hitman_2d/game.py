@@ -587,3 +587,10 @@ class Game:
             self.draw()
             pygame.display.update()
             self.clock.tick(FPS)
+            
+    @property
+    def current_track_playing(self) -> str | None:
+        if self.jukebox.current_track_playing is None:
+            return None
+        
+        return self.jukebox.current_track_playing.split(os.path.sep)[-1]
