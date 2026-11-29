@@ -1366,10 +1366,12 @@ class Player(GameCharacter):
         
         key_pressed = pygame.key.get_pressed()
         
-        if key_pressed[pygame.K_LEFT]:
-            self.rotation = (self.rotation + 6) % 360
-        if key_pressed[pygame.K_RIGHT]:
-            self.rotation = (self.rotation - 6) % 360
+        # if key_pressed[pygame.K_LEFT]:
+        #     self.rotation = (self.rotation + 6) % 360
+        # if key_pressed[pygame.K_RIGHT]:
+        #     self.rotation = (self.rotation - 6) % 360
+        
+        self.manage_rotation()
             
         scroll_y: int = 0
         
@@ -1414,6 +1416,14 @@ class Player(GameCharacter):
             
         if pygame.key.get_just_released()[pygame.K_c]:
             self._line_of_sight_points_debug.clear()
+            
+    def manage_rotation(self) -> None:
+        mouse_pos = pygame.mouse.get_pos()
+        
+        dx = self.game.window.get_width() / 2 - mouse_pos[0]
+        dy = self.game.window.get_height() / 2 - mouse_pos[1]
+        
+        self.rotation = (int(math.degrees(math.atan2(-dy, dx))) + 90) % 360
     
     def execute_selected_action(self) -> None:
         if (not self.available_actions or self.action_menu_index is None): return
