@@ -44,6 +44,7 @@ class Room(TypedDict):
     pathfinding_grid: list[list[int]]
     allowed_disguises: set[str]
     foods: list[Food]
+    music_trigger: str | None
 
 
 class Game:
@@ -88,7 +89,9 @@ class Game:
         
         self.jukebox = JukeBox()
         
-        self.play_music("Vegas.ogg")
+        self.room_music_played: set[str] = set()
+        
+        # self.play_music("Vegas.ogg")
         
         self.fonts: dict[str, pygame.Font] = {
             "player_actions": pygame.font.SysFont("Arial", 25),
@@ -286,7 +289,13 @@ class Game:
                     "foods": room_foods,
                     "rect": pygame.Rect(*room_position, pixel_width, pixel_height),
                     "pathfinding_grid": pathfinding_grid,
-                    "allowed_disguises": set([disguise.split(os.path.sep)[-2] for disguise in room_data.get("allowed_disguises", [])])
+                    "allowed_disguises": set(
+                        [
+                            disguise.split(os.path.sep)[-2] 
+                            for disguise in room_data.get("allowed_disguises", [])
+                        ]
+                    ),
+                    "music_trigger": room_data.get("music_trigger", None)
                 }
                 
                 self.level_rooms[floor_level][room_id] = room
@@ -425,7 +434,8 @@ class Game:
                             room_id=room_id,
                             floor_id=floor_level,
                             paths=npc_paths,
-                            check_trespass=npc_data.get("check_trespass", False)
+                            check_trespass=npc_data.get("check_trespass", False),
+                            music_trigger=npc_data.get("music_trigger", None)
                         )
                         
                         # print(npc_data.get("check_trespass", False))
@@ -471,7 +481,13 @@ class Game:
         self.jukebox.update()
         
         
-    def play_music(self, track_name: str) -> None:
+    def play_music(self, track_name: str, force: bool = False) -> None:
+        
+        if (
+            not force
+            and self.jukebox.current_track_playing in MUSIC_PARAMS["hostile_musics"]
+        ): return
+        
         self.jukebox.play(
             os.path.join(self.TRACK_FOLDER, track_name)
         )

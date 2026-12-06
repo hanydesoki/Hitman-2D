@@ -53,7 +53,7 @@ class RatingSystem:
         {
             "name": "psycopath",
             "display": "Psycopath",
-            "max_point": 28
+            "max_point": 50
         },
     ]
     ratings.sort(key=lambda r: r["max_point"])

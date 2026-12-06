@@ -1,3 +1,4 @@
+import os
 from typing import TypedDict, NotRequired
 from enum import Enum
 
@@ -16,6 +17,11 @@ BACKGROUND_COLOR = (50, 50, 50)
 SIDEBAR_BACKGROUND_COLOR = (100, 100, 100)
 
 TILE_SIZE = 40
+
+TRACK_LIST = [
+    (filename, ".".join(filename.split(".")[:-1]).replace("_", " "))
+    for filename in os.listdir("Tracks")
+]
 
 
 MENU_LAYOUT: dict[str, dict[str, dict]] = {
@@ -49,7 +55,15 @@ MENU_LAYOUT: dict[str, dict[str, dict]] = {
                 "type": "equal",
                 "value": "torso"
             }
-        }, 
+        },
+        "room_music_trigger": {
+            "type": "dropdown",
+            "options": TRACK_LIST,
+            "label": "Music Trigger",
+            "none_option": "No Music", 
+        },
+        
+
     },
     "tiles": {},
     
@@ -142,6 +156,12 @@ MENU_LAYOUT: dict[str, dict[str, dict]] = {
             "type": "checkbox",
             "label": "Check trespassing",
             "default_value": False
+        },
+       "npc_music_trigger": {
+            "type": "dropdown",
+            "options": TRACK_LIST,
+            "label": "Music Trigger",
+            "none_option": "No Music", 
         }, 
     },
     "npc_path": {
@@ -197,6 +217,7 @@ class RoomData(TypedDict):
     height: int
     room_id: str
     allowed_disguises: NotRequired[list[str]]
+    music_trigger: NotRequired[str]
     
     
 class FurnitureData(TypedDict):
@@ -225,6 +246,7 @@ class NPCData(TypedDict):
     is_guard: NotRequired[bool]
     check_trespass: NotRequired[bool]
     path: list[NPCPathData]
+    music_trigger: NotRequired[str]
     
 class FoodData(TypedDict):
     indexes: list[int, int]

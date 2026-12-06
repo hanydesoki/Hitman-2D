@@ -17,8 +17,7 @@ class TextDisplay:
             self.font_name,
             self.size
         ).render(text, True, color)
-        
-        
+  
         self.rect = self.surf.get_rect(topleft=(self.x, self.y))
         
     def draw(self) -> None:

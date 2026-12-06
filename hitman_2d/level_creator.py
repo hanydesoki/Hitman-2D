@@ -20,6 +20,7 @@ from .selectable_asset import SelectableAsset, ToggleableAsset
 from .json_editor import JSONEditor
 from .text_field import TextField
 from .checkbox import Checkbox
+from .dropdown import Dropdown
 
 class LevelCreator:
     
@@ -122,6 +123,7 @@ class LevelCreator:
         self.selected_room_id: str | None = None
         self.valid_room_placement: bool = False
         self.room_allowed_disguises: list[str] = []
+        self.room_music_trigger: str | None = None
         
         # Furniture menu states
         self.selected_furniture: FurnitureData = None
@@ -140,6 +142,7 @@ class LevelCreator:
         self.is_placing_npc: bool = False
         self.selected_npc_type: str = None
         self.selected_npc_disguise: str = None
+        self.npc_music_trigger: str | None = None
         
         # NPC path menu states
         self.selected_pathed_npc: NPCData = None
@@ -271,10 +274,23 @@ class LevelCreator:
                     self.menu_layout[menu_key].append(checkbox)
                     
                     top = checkbox.bottom + 20
+                elif widget_type == "dropdown":
+                    left = 10
+                    
+                    dropdown: Dropdown = Dropdown(
+                        left,
+                        top,
+                        widget_key,
+                        widget_infos["options"],
+                        none_option=widget_infos.get("none_option", None),
+                        label=widget_infos.get("label", None)
+                    )
+                    
+                    self.menu_layout[menu_key].append(dropdown)
+                    
+                    top += dropdown.widget_height + 10
                     
                     
-                    
-        
     def convert_game_pos(self, pos: tuple[int, int]) -> tuple[int, int]:
         """
         Convert any position from the level render screen to the window screen.
@@ -365,7 +381,7 @@ class LevelCreator:
         self.draw_buttons()
         
         # Draw current layout
-        for widget in self.menu_layout.get(self.menu_control.selected_values[0], []):
+        for widget in self.menu_layout.get(self.menu_control.selected_values[0], [])[::-1]:
             if hasattr(widget, "update") and callable(widget.update):
                 widget.update()
             widget.draw()
@@ -1052,6 +1068,20 @@ class LevelCreator:
                         room["allowed_disguises"] = self.room_allowed_disguises[:]
 
                 break
+            
+        # Manage music trigger
+        if Dropdown.all_widgets["room_music_trigger"].is_clicked and self.selected_room_id is not None:
+            room: RoomData = get_from_dict(
+                self.level_data,
+                [   
+                    "rooms",
+                    str(self.current_floor),
+                    self.selected_room_id   
+                ],
+                None
+            )
+            self.room_music_trigger = Dropdown.all_widgets["room_music_trigger"].selected_option
+            room["music_trigger"] = self.room_music_trigger
         
         # Create room
         if Button.all_widgets["create_room"].is_clicked():
@@ -1094,7 +1124,8 @@ class LevelCreator:
                     "floor": self.current_floor,
                     "width": self.room_width,
                     "height": self.room_height,
-                    "allowed_disguises": self.room_allowed_disguises
+                    "allowed_disguises": self.room_allowed_disguises,
+                    "music_trigger": self.room_music_trigger
                 }
             )
             
@@ -1111,13 +1142,15 @@ class LevelCreator:
             hovered_room_id = self.get_room_id_from_indexes(mouse_indexes, self.current_floor)
             
             if hovered_room_id is not None:
-                room_obj: dict = get_from_dict(self.level_data, ["rooms",  str(self.current_floor), hovered_room_id], {})
+                room_obj: RoomData = get_from_dict(self.level_data, ["rooms",  str(self.current_floor), hovered_room_id], {})
                 self.selected_room_id = hovered_room_id
                 self.selected_room_floor = room_obj["floor_tile"]
                 self.selected_room_wall = room_obj["wall_tile"]
                 self.room_width = room_obj["width"]
                 self.room_height = room_obj["height"]
                 self.room_allowed_disguises = room_obj.get("allowed_disguises", [])
+                self.room_music_trigger = room_obj.get("music_trigger", None)
+                Dropdown.all_widgets["room_music_trigger"].selected_option = self.room_music_trigger
                 # Update allowed disguises widgets
                 for w in allowed_disguises_assets:
                     w.toggled = w.key in self.room_allowed_disguises
@@ -1592,6 +1625,9 @@ class LevelCreator:
                 
                 if widget.clicked:
                     self.selected_npc[param] = widget.value
+                    
+            if Dropdown.all_widgets["npc_music_trigger"].is_clicked:
+                self.selected_npc["music_trigger"] = Dropdown.all_widgets["npc_music_trigger"].selected_option
             
        
         # Placing NPC
@@ -1632,7 +1668,7 @@ class LevelCreator:
         
         # Select placed NPC
         if left_clicked and not has_placed_npc and not self.is_placing_npc and screen_mouse_pos is not None:
-            all_npcs: list[dict] = get_from_dict(
+            all_npcs: list[NPCData] = get_from_dict(
                 self.level_data,
                 ["npc", str(self.current_floor)],
                 []
@@ -1650,6 +1686,7 @@ class LevelCreator:
                     Checkbox.all_widgets["is_guard"].value = npc.get("is_guard", False)
                     Checkbox.all_widgets["is_player"].value = npc.get("is_player", False)
                     Checkbox.all_widgets["check_trespass"].value = npc.get("check_trespass", False)
+                    Dropdown.all_widgets["npc_music_trigger"].selected_option = npc.get("music_trigger", None)
                     
                     self.selected_npc = npc
                     self.is_placing_npc = True

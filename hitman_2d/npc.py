@@ -91,6 +91,7 @@ class GameCharacter:
         is_target: bool = False,
         check_trespass: bool = False,
         paths: list[NPCPathData] = None,
+        music_trigger: str | None = None,
         
         weapon: "Weapon" | None = None
     ):  
@@ -106,6 +107,7 @@ class GameCharacter:
         self.check_trespass = check_trespass
         self.original_path: list[NPCPathData] = paths or []
         self.paths: list[NPCPathData] = self.original_path[:]
+        self.music_trigger = music_trigger
         self.weapon = weapon
         
         self.door_transition: bool = False
@@ -163,6 +165,12 @@ class GameCharacter:
         self._line_of_sight_points_debug: list[tuple[float, float, bool]] = []
         
         self.doing_illegal_action: bool = False
+    
+    def get_inconsious(self) -> None:
+        if not self.inconsious:
+            self.inconsious = True
+            if self.music_trigger is not None and not self.is_target:
+                self.game.play_music(self.music_trigger)
         
     def set_busy(self, busy_frames: int, illegal: bool = False) -> None:
         self.max_busy_frame = busy_frames
@@ -753,8 +761,11 @@ class GameCharacter:
         self.doing_illegal_action = True
         
     def get_killed(self) -> None:
-        self.inconsious = True
+        self.get_inconsious()
         self.alive = False
+        
+        if self.music_trigger is not None and self.is_target:
+            self.game.play_music(self.music_trigger)
         
     def is_valid_place(self, point: tuple[int, int]) -> bool:
         room_to_check: Room = None
@@ -810,8 +821,37 @@ class NPC(GameCharacter):
     TIME_TO_LOSE_SIGHT: int = 3
     TIME_TO_RECHECK_TRESSPASS: int = 15
     
-    def __init__(self, game, x, y, rotation, disguise, character, room_id, floor_id, is_target=False, check_trespass=False, paths=None, weapon=None):
-        super().__init__(game, x, y, rotation, disguise, character, room_id, floor_id, is_target, check_trespass, paths, weapon)
+    def __init__(
+                self, 
+                game, 
+                x, 
+                y, 
+                rotation, 
+                disguise, 
+                character, 
+                room_id, 
+                floor_id, 
+                is_target=False, 
+                check_trespass=False, 
+                paths=None,
+                music_trigger=None, 
+                weapon=None
+            ):
+        super().__init__(
+            game, 
+            x, 
+            y, 
+            rotation, 
+            disguise, 
+            character, 
+            room_id, 
+            floor_id, 
+            is_target, 
+            check_trespass, 
+            paths, 
+            music_trigger, 
+            weapon
+        )
         
         self._current_state = NPCState.initial_loop
         
@@ -956,7 +996,7 @@ class NPC(GameCharacter):
         
         def poison_npc() -> None:
             if poison_type == 1: # Sedative
-                self.inconsious = True
+                self.get_inconsious()
                 self.sleeping = True
                 self.stop_moving()
             elif poison_type == 2: # Emetic
@@ -964,7 +1004,7 @@ class NPC(GameCharacter):
                 self.bubble_popup_manager.popup("I'm gonna\nthrow up !", 50 * 2, text_color=[0, 100, 0])
                 self.seek_and_go_to_throw_up_area()
             elif poison_type == 3: # Lethal
-                self.inconsious = True
+                self.get_inconsious()
                 self.alive = False
                 self.stop_moving()
                 
@@ -1108,8 +1148,6 @@ class NPC(GameCharacter):
         
         if not self.is_target:
             self.game.rating_system.event_trigger(EventName.innocent_kill)
-        else:
-            self.game.play_music("Apocalypse.ogg")
             
     def draw(self) -> None:
         super().draw()
@@ -1180,8 +1218,37 @@ class Guard(NPC):
     MIN_DIST_AGGRO_PLAYER = 30
     MAX_DIST_AGGRO_PLAYER = 100
     
-    def __init__(self, game, x, y, rotation, disguise, character, room_id, floor_id, is_target=False, check_trespass=False, paths=None, weapon=None):
-        super().__init__(game, x, y, rotation, disguise, character, room_id, floor_id, is_target, check_trespass, paths, weapon)
+    def __init__(
+        self, 
+        game, 
+        x, 
+        y, 
+        rotation, 
+        disguise, 
+        character, 
+        room_id, 
+        floor_id, 
+        is_target=False, 
+        check_trespass=False, 
+        paths=None,
+        music_trigger=None,
+        weapon=None
+    ):
+        super().__init__(
+            game, 
+            x, 
+            y, 
+            rotation, 
+            disguise, 
+            character, 
+            room_id, 
+            floor_id, 
+            is_target, 
+            check_trespass, 
+            paths,
+            music_trigger,
+            weapon
+        )
         
         self.check_trespass = True
     
@@ -1260,8 +1327,8 @@ class Player(GameCharacter):
     MAX_NPC_INTERACTION_DISTANCE: float = 40
     MIN_NPC_INTERACTION_DISTANCE: float = 10
 
-    def __init__(self, game, x, y, rotation, disguise, character, room_id, floor_id, is_target = False, check_trespass=False, paths=None, weapon=None):
-        super().__init__(game, x, y, rotation, disguise, character, room_id, floor_id, is_target, check_trespass, paths, weapon)
+    def __init__(self, game, x, y, rotation, disguise, character, room_id, floor_id, is_target = False, check_trespass=False, paths=None, music_trigger=None, weapon=None):
+        super().__init__(game, x, y, rotation, disguise, character, room_id, floor_id, is_target, check_trespass, paths, music_trigger, weapon)
         
         self.available_actions: AvailableActions = {}
         self.action_menu_index: int = None
@@ -1556,7 +1623,7 @@ class Player(GameCharacter):
         self.set_busy(pacification_time, illegal=True)
         
         def incousious_npc() -> None:
-            npc.inconsious = True
+            npc.get_inconsious()
             
             if pacification_type == 0: # Sedate
                 npc.sleeping = True
@@ -1599,6 +1666,13 @@ class Player(GameCharacter):
         
         if self.dragged_body is not None:
             self.current_room["npcs"].append(self.dragged_body)
+            
+        if (
+            self.current_room["music_trigger"] is not None 
+            and self.current_room["music_trigger"] not in self.game.room_music_played
+        ):
+            self.game.play_music(self.current_room["music_trigger"])
+            self.game.room_music_played.add(self.current_room["music_trigger"])
         
             
     def draw(self) -> None:
