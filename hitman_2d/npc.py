@@ -120,6 +120,7 @@ class GameCharacter:
         self.inconsious: bool = False
         self.alive: bool = True
         self.sleeping: bool = False
+        self.accidental_death: bool = False
         
         self.hidden: bool = False
         
@@ -152,7 +153,6 @@ class GameCharacter:
         self.just_spotted_trespass: bool = False
         
         self.player_tracked: bool = False
-        
         
         self.next_door: Door | None = None
         
@@ -758,6 +758,7 @@ class GameCharacter:
         if self.dragged_body is None: return
         
         self.dragged_body.x, self.dragged_body.y = self.rect.center
+        self.dragged_body.accidental_death = False
         self.doing_illegal_action = True
         
     def get_killed(self) -> None:
@@ -1006,6 +1007,7 @@ class NPC(GameCharacter):
             elif poison_type == 3: # Lethal
                 self.get_inconsious()
                 self.alive = False
+                self.accidental_death = True
                 self.stop_moving()
                 
         self.game.scheduler.add(poison_npc, 60 * 3)
@@ -1110,7 +1112,8 @@ class NPC(GameCharacter):
                 npc.metadata["found_by"].add(self)
                 
                 self.just_spotted_body_found = npc
-                self.game.rating_system.event_trigger(EventName.body_found)
+                if not self.accidental_death and len(npc.metadata["found_by"]) == 0:
+                    self.game.rating_system.event_trigger(EventName.body_found)
                 break
             
     def manage_spot_trespassing(self) -> None:
@@ -1127,7 +1130,11 @@ class NPC(GameCharacter):
                         and (time.time() - self.trespass_infos[self.game.player.disguise["name"]]["time"]) > self.TIME_TO_RECHECK_TRESSPASS
                     )
                 )
-            and self.can_see_point(self.game.player.rect.center)
+            and self.can_see_point(
+                self.game.player.rect.center,
+                player_see_through=True,
+                body_see_through=True
+            )
             ):
             if self.trespass_infos.get(self.game.player.disguise["name"], None) is None:
                 self.trespass_infos[self.game.player.disguise["name"]] = {
@@ -1590,7 +1597,11 @@ class Player(GameCharacter):
         
         # self.max_busy_frame = 60 * 2
         # self.busy_frame = self.max_busy_frame
-        self.set_busy(60 * 2, illegal=True)
+        self.set_busy(
+            60 * 2, 
+            illegal=self.disguise["name"] not in self.game.ALLLOWED_POISON_DIGUISES
+        )
+        print(self.disguise["name"], self.game.ALLLOWED_POISON_DIGUISES)
         
         def apply_poison() -> None:
             food.poison = poison_type

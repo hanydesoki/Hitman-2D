@@ -951,8 +951,8 @@ class LevelCreator:
             
             # Place throw up area
             if left_clicked:
-                if get_from_dict(self.level_data, ["throw_up", self.current_floor], None) is None:
-                    set_to_dict(self.level_data, ["throw_up", self.current_floor], [])
+                if get_from_dict(self.level_data, ["throw_up", str(self.current_floor)], None) is None:
+                    set_to_dict(self.level_data, ["throw_up", str(self.current_floor)], [])
                 
                 all_current_floor_throw_up: list[ThrowUpAreaData] = get_from_dict(
                     self.level_data, 
@@ -966,6 +966,8 @@ class LevelCreator:
                 self.selected_throw_up_area = None
                 self.is_placing_throw_up_area = False
                 left_clicked = False
+                
+            
         
         # Delete throw up area  
         if (right_clicked or Button.all_widgets["delete_throw_up"].is_clicked()) and self.is_placing_throw_up_area:
@@ -1269,6 +1271,8 @@ class LevelCreator:
                     self.is_placing_furniture = True
                     has_selected_furniture = True
                     break
+                
+            left_clicked = False
         
         for checkbox_option in ["body_see_through", "player_see_through"]:
             if Checkbox.all_widgets[checkbox_option].clicked:

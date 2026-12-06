@@ -51,6 +51,10 @@ class Game:
     
     TRACK_FOLDER = "Tracks"
     
+    ALLLOWED_POISON_DIGUISES: set[str] = {
+        "Kitchen"
+    }
+    
     def __init__(self, level_path: str, asset_path: str):
         pygame.init()
         
@@ -437,9 +441,6 @@ class Game:
                             check_trespass=npc_data.get("check_trespass", False),
                             music_trigger=npc_data.get("music_trigger", None)
                         )
-                        
-                        # print(npc_data.get("check_trespass", False))
-                        
                         
                         if is_player and self.player is None:
                             self.player = new_npc

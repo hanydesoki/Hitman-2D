@@ -1,9 +1,9 @@
 from hitman_2d import LevelCreator, Game
 
 
-EDIT_LEVEL: bool = False
+EDIT_LEVEL: bool = False   
 
-LEVEL_PATH: str = "Levels/level_1.json"
+LEVEL_PATH: str = "Levels/level_2.json"
 ASSET_PATH: str = "Assets"
 
 if __name__ == "__main__":
