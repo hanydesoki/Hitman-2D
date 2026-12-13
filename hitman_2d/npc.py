@@ -105,7 +105,17 @@ class GameCharacter:
         self.floor_id = floor_id
         self.is_target = is_target
         self.check_trespass = check_trespass
-        self.original_path: list[NPCPathData] = paths or []
+        self.original_path: list[NPCPathData] = (
+            paths 
+            or 
+            [{
+                "action_type": NPCActionType.wait, 
+                "metadata": {}, 
+                "position": [int(self.x), int(self.y)],
+                "rotation": rotation,
+                "time": -1
+            }]
+        )
         self.paths: list[NPCPathData] = self.original_path[:]
         self.music_trigger = music_trigger
         self.weapon = weapon
@@ -538,15 +548,21 @@ class GameCharacter:
             if next_node_rect.collidepoint(self.x, self.y):
                 self.current_pathfinding.pop(0)
             
-            # Finished path
-            if len(self.room_to_traverse) == 1 and not self.current_pathfinding:
-                self.room_to_traverse.clear()
-                self.current_pathfinding.clear()
-                self.next_door = None
-                self.target_room_position = None
-                self.is_waiting = True
-                self.vx = 0
-                self.vy = 0
+                # Finished path
+                if len(self.room_to_traverse) == 1 and not self.current_pathfinding:
+                    self.room_to_traverse.clear()
+                    self.current_pathfinding.clear()
+                    self.next_door = None
+                    self.target_room_position = None
+                    self.is_waiting = True
+                    self.vx = 0
+                    self.vy = 0
+                    if self.paths:
+                        self.focus_position(
+                            target_position=next_node_rect.center,
+                            target_rotation=self.paths[0]["rotation"],
+                            number_frames=30
+                        )
  
         if self.next_door is not None and self.next_door.trigger_rects[self.room_id].collidepoint(self.x, self.y):
             self.room_to_traverse.pop(0)
@@ -916,7 +932,7 @@ class NPC(GameCharacter):
         if self.locked: return False
         
         if self.inconsious: return False
-        
+            
         if not self.paths and self.original_path and not self.player_tracked:
             self.paths.extend(self.original_path)
             # print("loop_back")
@@ -927,7 +943,7 @@ class NPC(GameCharacter):
             self.go_to(position=self.paths[0]["position"])
             
         # Manage waiting
-        if self.is_waiting:
+        if self.is_waiting and self.paths[0]["time"] != -1:
             self.wait_time += 1
             if self.wait_time >= self.paths[0]["time"]:
                 self.paths.pop(0)
@@ -1026,7 +1042,8 @@ class NPC(GameCharacter):
         
         # self._current_state = NPCState.going_for_throw_up
         self.set_state(NPCState.going_for_throw_up)
-        self.paths.clear()
+        # self.paths.clear()
+        self.interrupt_pathfinding()
         self.paths.append({
             "action_type": NPCActionType.throw_up,
             "metadata": {"throw_up": nearset_throw_up_area},
@@ -1038,7 +1055,7 @@ class NPC(GameCharacter):
             "time": 60 * 60
         })
         
-        self.interrupt_pathfinding()
+        # self.interrupt_pathfinding()
         
     def interrupt_pathfinding(self) -> None:
         # print(self, "interrupt")
