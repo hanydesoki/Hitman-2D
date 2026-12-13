@@ -14,7 +14,7 @@ from .bubble_popup_manager import BubblePopupManager
 from .utilities import find_all_paths, get_from_dict
 from .geometry import segments_intersect
 from .settings import TILE_SIZE, ThrowUpAreaData, MUSIC_PARAMS
-from .rating_system import EventName
+from .rating_system import EventName, RatingEvent
 
 
 if TYPE_CHECKING: # Always false: Avoid circular loop so we can use it as type hinting
@@ -873,8 +873,8 @@ class NPC(GameCharacter):
         self.all_npcs.append(self)
         
         self.compromise_infos: dict[str, CompromiseInfo] = {}
-        
         self.trespass_infos: dict[str, TrespassInfo] = {}
+        self.recoverable_score: int = 0
         
     def compromise_player(self, update_time: bool = True) -> None:
         if self.game.player.disguise["name"] not in self.compromise_infos:
@@ -1109,7 +1109,9 @@ class NPC(GameCharacter):
                 self.just_spotted_player_long_term = True
                 
                 if current_compromise_info is None:
-                    self.game.rating_system.event_trigger(EventName.illegal_action)
+                    rating_event = self.game.rating_system.event_trigger(EventName.illegal_action)
+                    if self.is_target and rating_event is not None:
+                        self.recoverable_score += rating_event["score"]
                 
             self.compromise_player()
             
@@ -1134,7 +1136,9 @@ class NPC(GameCharacter):
                 self.just_spotted_body_found = npc
                 
                 if not self.accidental_death and len(npc.metadata["found_by"]) == 0:
-                    self.game.rating_system.event_trigger(EventName.body_found)
+                    rating_event = self.game.rating_system.event_trigger(EventName.body_found)
+                    if self.is_target and rating_event is not None:
+                        self.recoverable_score += rating_event["score"]
                     
                 npc.metadata["found_by"].add(self)
                 break
@@ -1170,7 +1174,10 @@ class NPC(GameCharacter):
                 self.trespass_infos[self.game.player.disguise["name"]]["count"] += 1
                 self.trespass_infos[self.game.player.disguise["name"]]["time"] = time.time()
                 
-            self.game.rating_system.event_trigger(EventName.trespassing)
+            rating_event = self.game.rating_system.event_trigger(EventName.trespassing)
+            if self.is_target and rating_event is not None:
+                self.recoverable_score += rating_event["score"]
+                
             self.just_spotted_trespass = True
             
     def get_killed(self):
@@ -1178,6 +1185,9 @@ class NPC(GameCharacter):
         
         if not self.is_target:
             self.game.rating_system.event_trigger(EventName.innocent_kill)
+            
+        if self.is_target:
+            self.game.rating_system.update_score_by_amount(-self.recoverable_score)
             
     def draw(self) -> None:
         super().draw()

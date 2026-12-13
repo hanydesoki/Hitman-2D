@@ -130,7 +130,7 @@ class RatingSystem:
             min_value = rating["max_point"] + 1
             
     
-    def event_trigger(self, event_name: EventName) -> None:
+    def event_trigger(self, event_name: EventName) -> None | RatingEvent:
         rating_event = self.rating_event_points.get(event_name, None)
 
         if rating_event is None: return
@@ -146,6 +146,8 @@ class RatingSystem:
         text_rect = text_surf.get_rect(midleft=(self.game.window.get_width(), int(self.game.window.get_height() * 0.3)))
         
         self.event_text_queue.append((text_surf, text_rect))
+        
+        return rating_event
         
         
     def draw_bar(self) -> None:

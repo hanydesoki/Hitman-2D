@@ -482,16 +482,18 @@ class Game:
         self.jukebox.update()
         
         
-    def play_music(self, track_name: str, force: bool = False) -> None:
-        
+    def play_music(self, track_name: str, force: bool = False) -> bool:
         if (
             not force
-            and self.jukebox.current_track_playing in MUSIC_PARAMS["hostile_musics"]
-        ): return
+            and self.current_track_playing is not None
+            and self.current_track_playing in MUSIC_PARAMS["hostile_musics"]
+        ): return False
         
         self.jukebox.play(
             os.path.join(self.TRACK_FOLDER, track_name)
         )
+        
+        return True
             
         
     def draw(self) -> None:
