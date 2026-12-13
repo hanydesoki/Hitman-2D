@@ -453,7 +453,6 @@ class GameCharacter:
             yield furniture_rect
             
     def go_to(self, position: tuple[int, int]) -> None:
-        
         target_room: str = None
         
         for room_id, room in self.game.level_rooms[self.floor_id].items():
@@ -501,7 +500,7 @@ class GameCharacter:
         
         # Follow the train CJ
         if self.current_pathfinding:
-            
+            # print(self, self.current_pathfinding)
             next_node_rect = self.current_pathfinding[0]
             
             dx = next_node_rect.centerx - self.x
@@ -577,7 +576,6 @@ class GameCharacter:
         self.vy = 0
       
     def create_pathfinding(self, from_position: tuple[float, float], to_position: tuple[float, float]) -> None:
-        
         start: tuple[int, int] = (
             int(from_position[0] / TILE_SIZE) - self.current_room["indexes"][0],
             int(from_position[1] / TILE_SIZE) - self.current_room["indexes"][1],
@@ -1043,12 +1041,19 @@ class NPC(GameCharacter):
         self.interrupt_pathfinding()
         
     def interrupt_pathfinding(self) -> None:
+        # print(self, "interrupt")
         self.room_to_traverse.clear()
         self.current_pathfinding.clear()
+        self.paths.clear()
         self.next_door = None
         self.target_room_position = None
         self.is_waiting = False
-        
+        for metadata_key in ["food", "throw_up"]:
+            if self.metadata.get(metadata_key, None) is not None:
+                del self.metadata[metadata_key]
+                
+        self.vx, self.vy = 0, 0
+                
     def manage_spot_player_actions(self) -> None:
         self.just_spotted_player_short_term = False
         self.just_spotted_player_long_term = False
@@ -1108,11 +1113,13 @@ class NPC(GameCharacter):
             ):
                 if npc.metadata.get("found_by", None) is None:
                     npc.metadata["found_by"] = set()
-                
+                    
                 self.just_spotted_body_found = npc
+                
                 if not self.accidental_death and len(npc.metadata["found_by"]) == 0:
                     self.game.rating_system.event_trigger(EventName.body_found)
-                    npc.metadata["found_by"].add(self)
+                    
+                npc.metadata["found_by"].add(self)
                 break
             
     def manage_spot_trespassing(self) -> None:
