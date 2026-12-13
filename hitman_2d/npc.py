@@ -949,7 +949,7 @@ class NPC(GameCharacter):
                 if (food.trigger_rect.x != food.rect.x):
                     rotation = -90 if (food.trigger_rect.x < food.rect.x) else 90
                 else:
-                    rotation = 180 if (food.trigger_rect.y < food.rect.y) else -180   
+                    rotation = 180 if (food.trigger_rect.y < food.rect.y) else 0   
                     
                 self.focus_position(food.trigger_rect.center, rotation, 30)
                 self.bubble_popup_manager.popup(
@@ -1005,7 +1005,7 @@ class NPC(GameCharacter):
                 self.bubble_popup_manager.popup("I'm gonna\nthrow up !", 50 * 2, text_color=[0, 100, 0])
                 self.seek_and_go_to_throw_up_area()
             elif poison_type == 3: # Lethal
-                self.get_inconsious()
+                self.get_killed()
                 self.alive = False
                 self.accidental_death = True
                 self.stop_moving()
@@ -1108,12 +1108,11 @@ class NPC(GameCharacter):
             ):
                 if npc.metadata.get("found_by", None) is None:
                     npc.metadata["found_by"] = set()
-                    
-                npc.metadata["found_by"].add(self)
                 
                 self.just_spotted_body_found = npc
                 if not self.accidental_death and len(npc.metadata["found_by"]) == 0:
                     self.game.rating_system.event_trigger(EventName.body_found)
+                    npc.metadata["found_by"].add(self)
                 break
             
     def manage_spot_trespassing(self) -> None:
@@ -1167,6 +1166,15 @@ class NPC(GameCharacter):
                 color="orange" if self.player_tracked else "white",
                 center=self.game.camera.convert_pos((self.rect.centerx, self.rect.top - 15)),
                 radius=5
+            )
+            
+        if self.is_target:
+            pygame.draw.circle(
+                self.game.window,
+                color="red",
+                center=self.game.camera.convert_pos((self.rect.centerx, self.rect.top - 15)),
+                radius=5,
+                width=2
             )
     
     def update(self):
@@ -1591,7 +1599,7 @@ class Player(GameCharacter):
         if (food.trigger_rect.x != food.rect.x):
             rotation = -90 if (food.trigger_rect.x < food.rect.x) else 90
         else:
-            rotation = 180 if (food.trigger_rect.y < food.rect.y) else -180   
+            rotation = 180 if (food.trigger_rect.y < food.rect.y) else 0   
             
         self.focus_position(food.trigger_rect.center, rotation, 30)
         
@@ -1601,7 +1609,7 @@ class Player(GameCharacter):
             60 * 2, 
             illegal=self.disguise["name"] not in self.game.ALLLOWED_POISON_DIGUISES
         )
-        print(self.disguise["name"], self.game.ALLLOWED_POISON_DIGUISES)
+        # print(self.disguise["name"], self.game.ALLLOWED_POISON_DIGUISES)
         
         def apply_poison() -> None:
             food.poison = poison_type
