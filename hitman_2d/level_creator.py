@@ -21,6 +21,7 @@ from .json_editor import JSONEditor
 from .text_field import TextField
 from .checkbox import Checkbox
 from .dropdown import Dropdown
+from .rectangle_selection import RectangleSelection
 
 class LevelCreator:
     
@@ -119,6 +120,7 @@ class LevelCreator:
         self.selected_room_floor: str = None
         self.room_width: int = 3
         self.room_height: int = 3
+        self.room_rectangle_selection: RectangleSelection = RectangleSelection(self)
         self.is_placing_room: bool = False
         self.selected_room_id: str | None = None
         self.valid_room_placement: bool = False
@@ -399,12 +401,14 @@ class LevelCreator:
         }
         
         if self.current_mode == "room":
-           debug_dict["Selected Room Floor"] = self.selected_room_floor
-           debug_dict["Selected Room Wall"] = self.selected_room_wall
-           debug_dict["Room Width"] = self.room_width
-           debug_dict["Room Height"] = self.room_height
-           debug_dict["Placing Room"] = self.is_placing_room
-           debug_dict["Selected Room Id"] = self.selected_room_id
+            debug_dict["Selected Room Floor"] = self.selected_room_floor
+            debug_dict["Selected Room Wall"] = self.selected_room_wall
+            # debug_dict["Room Width"] = self.room_width
+            # debug_dict["Room Height"] = self.room_height
+            debug_dict["Room Width"] = self.room_rectangle_selection.width
+            debug_dict["Room Height"] = self.room_rectangle_selection.height
+            debug_dict["Placing Room"] = self.is_placing_room
+            debug_dict["Selected Room Id"] = self.selected_room_id
            
         elif self.current_mode == "furniture":
             debug_dict["Selected Furniture Asset"] = self.selected_furniture_asset
@@ -766,11 +770,12 @@ class LevelCreator:
                 pygame.draw.rect(
                     self.window,
                     "green" if self.valid_room_placement else "red",
-                    (
-                        *topleft,
-                        TILE_SIZE * self.room_width,
-                        TILE_SIZE * self.room_height
-                    ),
+                    # (
+                    #     *topleft,
+                    #     TILE_SIZE * self.room_width,
+                    #     TILE_SIZE * self.room_height
+                    # ),
+                    self.room_rectangle_selection.get_draw_rect(),
                     5
                 )
         
@@ -1000,6 +1005,8 @@ class LevelCreator:
             
     def manage_room_menu(self, all_events: list[pygame.Event]) -> None:
         
+        self.room_rectangle_selection.update(all_events)
+        
         key_pressed = pygame.key.get_pressed()
         left_clicked: bool = False
         right_clicked: bool = False
@@ -1124,8 +1131,10 @@ class LevelCreator:
                     "wall_tile": self.selected_room_wall,
                     "floor_tile": self.selected_room_floor,
                     "floor": self.current_floor,
-                    "width": self.room_width,
-                    "height": self.room_height,
+                    # "width": self.room_width,
+                    # "height": self.room_height,
+                    "width": self.room_rectangle_selection.width,
+                    "height": self.room_rectangle_selection.height,
                     "allowed_disguises": self.room_allowed_disguises,
                     "music_trigger": self.room_music_trigger
                 }
@@ -1148,8 +1157,10 @@ class LevelCreator:
                 self.selected_room_id = hovered_room_id
                 self.selected_room_floor = room_obj["floor_tile"]
                 self.selected_room_wall = room_obj["wall_tile"]
-                self.room_width = room_obj["width"]
-                self.room_height = room_obj["height"]
+                # self.room_width = room_obj["width"]
+                # self.room_height = room_obj["height"]
+                self.room_rectangle_selection.width = room_obj["width"]
+                self.room_rectangle_selection.height = room_obj["height"]
                 self.room_allowed_disguises = room_obj.get("allowed_disguises", [])
                 self.room_music_trigger = room_obj.get("music_trigger", None)
                 Dropdown.all_widgets["room_music_trigger"].selected_option = self.room_music_trigger
@@ -1169,7 +1180,12 @@ class LevelCreator:
             self.valid_room_placement = False
             return
         
-        current_rect = pygame.Rect(*mouse_indexes, self.room_width, self.room_height)
+        # current_rect = pygame.Rect(*mouse_indexes, self.room_width, self.room_height)
+        current_rect = pygame.Rect(
+            *mouse_indexes, 
+            self.room_rectangle_selection.width, 
+            self.room_rectangle_selection.height
+        )
         
         for room_obj in get_from_dict(self.level_data, ["rooms", str(self.current_floor)], {}).values():
             indexes: tuple[int, int] = room_obj["indexes"]
