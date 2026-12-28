@@ -489,7 +489,7 @@ class LevelCreator:
         
         floor_exits: list[ExitData] = get_from_dict(
             self.level_data,
-            [str(self.current_floor), "exit"],
+            ["exit", str(self.current_floor)],
             []
         )[:]
         
@@ -1214,13 +1214,10 @@ class LevelCreator:
     def manage_exit_menu(self, all_events: list[pygame.Event]) -> None:
         # return
         self.exit_rectangle_selection.update(all_events)
-        
-        # key_pressed = pygame.key.get_pressed()
+
         left_clicked: bool = False
         right_clicked: bool = False
         mouse_pressed = pygame.mouse.get_pressed()
-                    
-        # ctrl_pressed = key_pressed[pygame.K_LCTRL]
         
         mouse_indexes = self.current_mouse_indexes()
         
@@ -1244,7 +1241,7 @@ class LevelCreator:
         if Button.all_widgets["delete_exit"].is_clicked() and self.selected_exit is not None:
             floor_exits: list[ExitData] = get_from_dict(
                 self.level_data,
-                [str(self.current_floor), "exit"],
+                ["exit", str(self.current_floor)],
                 []
             )
             if self.selected_exit in floor_exits:
@@ -1256,6 +1253,7 @@ class LevelCreator:
         # Cancel placing exit
         if right_clicked and self.is_placing_exit:
             self.is_placing_exit = False
+            self.selected_exit = None
         
         # Update selected exit when placing it
         if self.is_placing_exit and self.selected_exit is not None and mouse_indexes is not None:
@@ -1266,16 +1264,16 @@ class LevelCreator:
         # Exit placed
         is_exit_placed: bool = False
         if left_clicked and mouse_indexes is not None and self.is_placing_exit and self.selected_exit is not None:
-            if get_from_dict(self.level_data, [str(self.current_floor), "exit"], None) is None:
+            if get_from_dict(self.level_data, ["exit", str(self.current_floor)], None) is None:
                 set_to_dict(
                     self.level_data,
-                    [str(self.current_floor), "exit"],
+                    ["exit", str(self.current_floor)],
                     []
                 )
                 
             floor_exits: list[ExitData] = get_from_dict(
                 self.level_data,
-                [str(self.current_floor), "exit"],
+                ["exit", str(self.current_floor)],
                 []
             )
             
@@ -1283,6 +1281,7 @@ class LevelCreator:
                 floor_exits.append(self.selected_exit)
             
             self.is_placing_exit = False
+            self.selected_exit = None
             is_exit_placed = True
             
         # Room selection
@@ -1290,7 +1289,7 @@ class LevelCreator:
             
             floor_exits: list[ExitData] = get_from_dict(
                 self.level_data,
-                [str(self.current_floor), "exit"],
+                ["exit", str(self.current_floor)],
                 []
             )
             
@@ -1303,26 +1302,6 @@ class LevelCreator:
                     self.selected_exit = exit_data
                     self.is_placing_exit = True
                     break
-            
-            # hovered_room_id = self.get_room_id_from_indexes(mouse_indexes, self.current_floor)
-            
-            # if hovered_room_id is not None:
-            #     room_obj: RoomData = get_from_dict(self.level_data, ["rooms",  str(self.current_floor), hovered_room_id], {})
-            #     self.selected_room_id = hovered_room_id
-            #     self.selected_room_floor = room_obj["floor_tile"]
-            #     self.selected_room_wall = room_obj["wall_tile"]
-            #     # self.room_width = room_obj["width"]
-            #     # self.room_height = room_obj["height"]
-            #     self.room_rectangle_selection.width = room_obj["width"]
-            #     self.room_rectangle_selection.height = room_obj["height"]
-            #     self.room_allowed_disguises = room_obj.get("allowed_disguises", [])
-            #     self.room_music_trigger = room_obj.get("music_trigger", None)
-            #     Dropdown.all_widgets["room_music_trigger"].selected_option = self.room_music_trigger
-            #     # Update allowed disguises widgets
-            #     for w in allowed_disguises_assets:
-            #         w.toggled = w.key in self.room_allowed_disguises
-            # else:
-            #     self.selected_room_id = None
                 
     def check_valid_room_placement(self) -> None:
         

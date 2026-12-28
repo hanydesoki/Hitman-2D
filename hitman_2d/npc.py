@@ -1,4 +1,4 @@
-import os
+import sys
 import math
 import random
 import time
@@ -20,7 +20,7 @@ from .rating_system import EventName, RatingEvent
 if TYPE_CHECKING: # Always false: Avoid circular loop so we can use it as type hinting
     from .game import Game
     from .weapon import Weapon
-    from .game import Room
+    from .game import Room, ExitArea
     from .door import Door
     from .food import Food
     from .container import Container
@@ -59,6 +59,7 @@ class AvailableActions(TypedDict):
     release_body: NotRequired[NPC]
     swap_disguise: NotRequired[NPC]
     hide_body: NotRequired[tuple[Container, NPC]]
+    exit_level: NotRequired[ExitArea]
     
 class CompromiseInfo(TypedDict):
     time: int
@@ -1463,6 +1464,13 @@ class Player(GameCharacter):
                         self.available_actions["knock_out_npc"] = npc
                         self.available_actions["sedate_npc"] = npc # TODO: Check inventory
                         break
+                    
+        # Exit level
+        if self.game.has_killed_all_targets:
+            for exit_area in self.game.exit_areas[self.floor_id]:
+                if exit_area["rect"].collidepoint(self.rect.center):
+                    self.available_actions["exit_level"] = exit_area
+                    break
         
         if current_selected_action in self.available_actions:
             self.action_menu_index = list(self.available_actions).index(current_selected_action)
@@ -1589,6 +1597,12 @@ class Player(GameCharacter):
                 target_rotation=container.player_rotation,
                 number_frames=30
             )
+        
+        if current_action_key == "exit_level":
+            self.exit_level()
+            
+    def exit_level(self) -> None:
+        sys.exit()
         
     def hide_body(self, body: NPC, container: Container) -> None:
         

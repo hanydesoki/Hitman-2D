@@ -1,6 +1,7 @@
 import os
 import json
 import random
+import time
 
 import pygame
 
@@ -47,6 +48,11 @@ class Room(TypedDict):
     music_trigger: str | None
 
 
+class ExitArea(TypedDict):
+    exit_data: ExitData
+    rect: pygame.Rect
+
+
 class Game:
     
     TRACK_FOLDER = "Tracks"
@@ -77,6 +83,11 @@ class Game:
         self.assets: dict = load_assets(asset_path)
         
         self.player: Player = None
+        self.has_killed_all_targets: bool = False
+        self.exit_areas: dict[str, list[ExitArea]] = {}
+        self.exit_icon: pygame.Surface = self.assets["Icons"]["exit"]
+        self.exit_icon.set_colorkey("black")
+        self.exit_icon.set_alpha(100)
         
         self.initial_setup()
         
@@ -104,6 +115,7 @@ class Game:
     def initial_setup(self) -> None:
         
         level_foods: dict[str, list[Food]] = {}
+        self.exit_areas.clear()
         
         for floor_level, floor_data in self.level_data["rooms"].items():
             self.doors[floor_level] = []
@@ -114,6 +126,22 @@ class Game:
             all_npcs: list[NPCData] = get_from_dict(self.level_data, ["npc", floor_level], [])[:]
             all_doors: list[DoorData] = get_from_dict(self.level_data, ["doors", floor_level], [])[:]
             all_foods: list[FoodData] = get_from_dict(self.level_data, ["food", floor_level], [])[:]
+            all_exits: list[ExitData] = get_from_dict(self.level_data, ["exit", floor_level], [])
+            
+            self.exit_areas[floor_level] = []
+            for exit_data in all_exits:
+                exit_rect = pygame.rect.Rect(
+                    exit_data["indexes"][0] * TILE_SIZE,
+                    exit_data["indexes"][1] * TILE_SIZE,
+                    exit_data["width"] * TILE_SIZE,
+                    exit_data["height"] * TILE_SIZE
+                )
+                
+                self.exit_areas[floor_level].append({
+                    "exit_data": exit_data,
+                    "rect": exit_rect
+                })
+                
             
             floor_foods: list[Food] = []
             level_foods[floor_level] = floor_foods
@@ -274,8 +302,7 @@ class Game:
                         room_foods.append(new_food)
                         all_foods.remove(food_data)
                         floor_foods.append(new_food)
-                        # print("food_added", new_food)
-
+                        # print("food_added", new_food)             
                 
                 room: Room = {
                     "room_id": room_id,
@@ -450,12 +477,18 @@ class Game:
                         all_npcs.remove(npc_data)
         
         self.current_floor = "0"
+        self.has_killed_all_targets = False
         
         
     def manage_npcs(self, all_events: list[pygame.Event]) -> None:
+        
+        targets_alive: int = 0
         for room in self.level_rooms[self.current_floor].values():
             for npc in room["npcs"]:
+                targets_alive += npc.is_target and npc.alive
                 npc.update()
+        
+        self.has_killed_all_targets = not bool(targets_alive)     
                 
         self.player.update(all_events=all_events)
         self.camera.x = int(self.player.x - self.window.get_width() / 2)
@@ -473,7 +506,6 @@ class Game:
         # if pygame.key.get_pressed()[pygame.K_c]:
         #     for door in self.doors[self.current_floor]:
         #         door.cloose_door()
-        
         
     def manage_music(self) -> None:
         if pygame.key.get_just_released()[pygame.K_m]:
@@ -502,7 +534,25 @@ class Game:
         self.draw_foods()
         self.draw_doors()
         self.draw_npcs()
+        self.draw_exits()
         self.draw_hud()
+        
+    def draw_exits(self) -> None:
+        
+        self.exit_icon.set_alpha((
+            230 if (self.has_killed_all_targets and int(time.time()) % 2) 
+            else 100
+        ))
+        
+        for exit_area in self.exit_areas[self.player.floor_id]:
+            self.window.blit(
+                self.exit_icon,
+                self.camera.convert_pos((
+                    exit_area["rect"].centerx - int(self.exit_icon.get_width() / 2),
+                    exit_area["rect"].centery - int(self.exit_icon.get_height() / 2)
+                ))
+            )
+            
         
     def draw_hud(self) -> None:
         # Draw available actions
