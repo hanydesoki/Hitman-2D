@@ -188,7 +188,18 @@ MENU_LAYOUT: dict[str, dict[str, dict]] = {
             "text": ""
         }
     },
-    "exit": {}
+    "exit": {
+        "create_exit": {
+            "type": "button",
+            "label": "+ Add Exit Area",
+            "text": ""
+        },
+        "delete_exit": {
+            "type": "button",
+            "label": "- Delete Exit Area",
+            "text": ""
+        }
+    }
 }
 
 MUSIC_PARAMS = {
@@ -219,6 +230,10 @@ class RoomData(TypedDict):
     allowed_disguises: NotRequired[list[str]]
     music_trigger: NotRequired[str]
     
+class ExitData(TypedDict):
+    indexes: list[int, int]
+    width: int
+    height: int
     
 class FurnitureData(TypedDict):
     indexes: list[int, int]
@@ -272,6 +287,7 @@ class LevelData(TypedDict):
     npc: dict[str, list[NPCData]]
     food: dict[str, list[FoodData]]
     throw_up: dict[str, list[ThrowUpAreaData]]
+    exit: dict[str, list[ExitData]]
     
 
     

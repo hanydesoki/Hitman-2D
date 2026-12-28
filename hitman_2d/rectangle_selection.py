@@ -11,11 +11,21 @@ if TYPE_CHECKING:
 
 class RectangleSelection:
     
-    def __init__(self, level_creator: LevelCreator, initial_width: int = 3, initial_height: int = 4):
+    def __init__(
+        self, 
+        level_creator: LevelCreator, 
+        initial_width: int = 3, 
+        initial_height: int = 3,
+        min_width: int = 3,
+        min_height: int = 3
+    ):
         self.level_creator = level_creator
         
         self.width = initial_width
         self.height = initial_height
+        
+        self.min_width = min_width
+        self.min_height = min_height
         
         self.pos = (0, 0)
         
@@ -30,7 +40,10 @@ class RectangleSelection:
                 setattr(
                     self,
                     attr_name,
-                    max(3, getattr(self, attr_name, 0) + event.y)
+                    max(
+                        getattr(self, f"min_{attr_name}", 1), 
+                        getattr(self, attr_name, 0) + event.y
+                    )
                 )      
         
     def get_rect(self) -> tuple[int, int, int, int] | None:

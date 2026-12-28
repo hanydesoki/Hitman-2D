@@ -118,8 +118,8 @@ class LevelCreator:
         # Room menu states
         self.selected_room_wall: str = None
         self.selected_room_floor: str = None
-        self.room_width: int = 3
-        self.room_height: int = 3
+        # self.room_width: int = 3
+        # self.room_height: int = 3
         self.room_rectangle_selection: RectangleSelection = RectangleSelection(self)
         self.is_placing_room: bool = False
         self.selected_room_id: str | None = None
@@ -195,6 +195,12 @@ class LevelCreator:
         #     width=RIGTH_SIDEBAR_MENU_WIDTH - 20,
         #     key="params"
         # )
+        
+        # Exit level menu state
+        self.selected_exit: ExitData | None = None
+        self.exit_rectangle_selection: RectangleSelection = RectangleSelection(self, min_width=1, min_height=1)
+        self.is_placing_exit: bool = False 
+        
         self.json_editor = None
     
     def setup_menu_layout(self) -> None:
@@ -441,6 +447,10 @@ class LevelCreator:
             debug_dict["Is placing throw up area"] = self.is_placing_throw_up_area
             if self.selected_throw_up_area is not None:
                 debug_dict = debug_dict | {"Selected Throw Up Area " + k: v for k, v in self.selected_throw_up_area.items()}
+        elif self.current_mode == "exit":
+            debug_dict["Is placing exit"] = self.is_placing_exit
+            if self.selected_exit is not None:
+                debug_dict = debug_dict | {"Selected Exit " + k: v for k, v in self.selected_exit.items()}
         
         top_draw: int = 0
         for label, value in debug_dict.items():
@@ -468,10 +478,39 @@ class LevelCreator:
         self.draw_npcs()
         self.draw_npc_paths()
         self.draw_throw_up_areas()
+        self.draw_exits()
         self.draw_debug_menu()
         self.draw_sidebar_menu()
         
         self.menu_control.draw()
+        
+    def draw_exits(self) -> None:
+        if not self.current_mode == "exit": return
+        
+        floor_exits: list[ExitData] = get_from_dict(
+            self.level_data,
+            [str(self.current_floor), "exit"],
+            []
+        )[:]
+        
+        if self.is_placing_exit and self.selected_exit is not None and self.selected_exit not in floor_exits:
+           floor_exits.append(self.selected_exit)
+           
+        for exit_data in floor_exits:
+            pygame.draw.rect(
+                self.window,
+                "orange" if exit_data is self.selected_exit else "red",
+                (
+                    *self.convert_game_pos(
+                        self.camera.convert_pos(
+                            (exit_data["indexes"][0] * TILE_SIZE, exit_data["indexes"][1] * TILE_SIZE)
+                        )
+                    ),
+                    exit_data["width"] * TILE_SIZE,
+                    exit_data["height"] * TILE_SIZE
+                ),
+                2
+            )
         
     def draw_throw_up_areas(self) -> None:
         if not self.current_mode == "throw_up_location": return
@@ -782,6 +821,8 @@ class LevelCreator:
     def manage_menu(self, all_events: list[pygame.Event]) -> None:
         if self.current_mode == "room":
             self.manage_room_menu(all_events)
+        elif self.current_mode == "exit":
+            self.manage_exit_menu(all_events)
         elif self.current_mode == "furniture":
             self.manage_furniture_menu(all_events)
         elif self.current_mode == "door":
@@ -811,13 +852,13 @@ class LevelCreator:
         screen_mouse_pos = self.screen_mouse_pos()
         
         for event in all_events:
-            if event.type == pygame.MOUSEWHEEL:
-                attr_name: str = "room_width" if ctrl_pressed else "room_height"
-                setattr(
-                    self,
-                    attr_name,
-                    max(3, getattr(self, attr_name, 0) + event.y)
-                )
+            # if event.type == pygame.MOUSEWHEEL:
+            #     attr_name: str = "room_width" if ctrl_pressed else "room_height"
+            #     setattr(
+            #         self,
+            #         attr_name,
+            #         max(3, getattr(self, attr_name, 0) + event.y)
+            #     )
                 
             if event.type == pygame.MOUSEBUTTONDOWN and mouse_pressed[0]:
                 left_clicked = True
@@ -919,13 +960,13 @@ class LevelCreator:
         screen_mouse_pos = self.screen_mouse_pos()
         
         for event in all_events:
-            if event.type == pygame.MOUSEWHEEL:
-                attr_name: str = "room_width" if ctrl_pressed else "room_height"
-                setattr(
-                    self,
-                    attr_name,
-                    max(3, getattr(self, attr_name, 0) + event.y)
-                )
+            # if event.type == pygame.MOUSEWHEEL:
+            #     attr_name: str = "room_width" if ctrl_pressed else "room_height"
+            #     setattr(
+            #         self,
+            #         attr_name,
+            #         max(3, getattr(self, attr_name, 0) + event.y)
+            #     )
                 
             if event.type == pygame.MOUSEBUTTONDOWN and mouse_pressed[0]:
                 left_clicked = True
@@ -1007,25 +1048,25 @@ class LevelCreator:
         
         self.room_rectangle_selection.update(all_events)
         
-        key_pressed = pygame.key.get_pressed()
+        # key_pressed = pygame.key.get_pressed()
         left_clicked: bool = False
         right_clicked: bool = False
         mouse_pressed = pygame.mouse.get_pressed()
                     
-        ctrl_pressed = key_pressed[pygame.K_LCTRL]
+        # ctrl_pressed = key_pressed[pygame.K_LCTRL]
         
         mouse_indexes = self.current_mouse_indexes()
         
         self.check_valid_room_placement()
         
         for event in all_events:
-            if event.type == pygame.MOUSEWHEEL:
-                attr_name: str = "room_width" if ctrl_pressed else "room_height"
-                setattr(
-                    self,
-                    attr_name,
-                    max(3, getattr(self, attr_name, 0) + event.y)
-                )
+            # if event.type == pygame.MOUSEWHEEL:
+            #     attr_name: str = "room_width" if ctrl_pressed else "room_height"
+            #     setattr(
+            #         self,
+            #         attr_name,
+            #         max(3, getattr(self, attr_name, 0) + event.y)
+            #     )
                 
             if event.type == pygame.MOUSEBUTTONDOWN and mouse_pressed[0]:
                 left_clicked = True
@@ -1170,6 +1211,119 @@ class LevelCreator:
             else:
                 self.selected_room_id = None
                 
+    def manage_exit_menu(self, all_events: list[pygame.Event]) -> None:
+        # return
+        self.exit_rectangle_selection.update(all_events)
+        
+        # key_pressed = pygame.key.get_pressed()
+        left_clicked: bool = False
+        right_clicked: bool = False
+        mouse_pressed = pygame.mouse.get_pressed()
+                    
+        # ctrl_pressed = key_pressed[pygame.K_LCTRL]
+        
+        mouse_indexes = self.current_mouse_indexes()
+        
+        for event in all_events:
+                
+            if event.type == pygame.MOUSEBUTTONDOWN and mouse_pressed[0]:
+                left_clicked = True
+            if event.type == pygame.MOUSEBUTTONDOWN and mouse_pressed[2]:
+                right_clicked = True
+        
+        # Create exit
+        if Button.all_widgets["create_exit"].is_clicked():
+            self.is_placing_exit = True
+            self.selected_exit: ExitData = {
+                "height": self.exit_rectangle_selection.width,
+                "width": self.exit_rectangle_selection.height,
+                "indexes": [0, 0]
+            }
+            
+        # Delete exit
+        if Button.all_widgets["delete_exit"].is_clicked() and self.selected_exit is not None:
+            floor_exits: list[ExitData] = get_from_dict(
+                self.level_data,
+                [str(self.current_floor), "exit"],
+                []
+            )
+            if self.selected_exit in floor_exits:
+                floor_exits.remove(self.selected_exit)
+                self.selected_exit = None
+                
+            self.is_placing_exit = False
+
+        # Cancel placing exit
+        if right_clicked and self.is_placing_exit:
+            self.is_placing_exit = False
+        
+        # Update selected exit when placing it
+        if self.is_placing_exit and self.selected_exit is not None and mouse_indexes is not None:
+            self.selected_exit["indexes"] = list(mouse_indexes)
+            self.selected_exit["width"] = self.exit_rectangle_selection.width
+            self.selected_exit["height"] = self.exit_rectangle_selection.height
+
+        # Exit placed
+        is_exit_placed: bool = False
+        if left_clicked and mouse_indexes is not None and self.is_placing_exit and self.selected_exit is not None:
+            if get_from_dict(self.level_data, [str(self.current_floor), "exit"], None) is None:
+                set_to_dict(
+                    self.level_data,
+                    [str(self.current_floor), "exit"],
+                    []
+                )
+                
+            floor_exits: list[ExitData] = get_from_dict(
+                self.level_data,
+                [str(self.current_floor), "exit"],
+                []
+            )
+            
+            if self.selected_exit not in floor_exits:
+                floor_exits.append(self.selected_exit)
+            
+            self.is_placing_exit = False
+            is_exit_placed = True
+            
+        # Room selection
+        if left_clicked and mouse_indexes is not None and not is_exit_placed and not self.is_placing_exit:
+            
+            floor_exits: list[ExitData] = get_from_dict(
+                self.level_data,
+                [str(self.current_floor), "exit"],
+                []
+            )
+            
+            for exit_data in floor_exits:
+                if (
+                    (exit_data["indexes"][0] <= mouse_indexes[0] <= exit_data["indexes"][0] + exit_data["width"])
+                    and
+                    (exit_data["indexes"][1] <= mouse_indexes[1] <= exit_data["indexes"][1] + exit_data["height"])
+                ):
+                    self.selected_exit = exit_data
+                    self.is_placing_exit = True
+                    break
+            
+            # hovered_room_id = self.get_room_id_from_indexes(mouse_indexes, self.current_floor)
+            
+            # if hovered_room_id is not None:
+            #     room_obj: RoomData = get_from_dict(self.level_data, ["rooms",  str(self.current_floor), hovered_room_id], {})
+            #     self.selected_room_id = hovered_room_id
+            #     self.selected_room_floor = room_obj["floor_tile"]
+            #     self.selected_room_wall = room_obj["wall_tile"]
+            #     # self.room_width = room_obj["width"]
+            #     # self.room_height = room_obj["height"]
+            #     self.room_rectangle_selection.width = room_obj["width"]
+            #     self.room_rectangle_selection.height = room_obj["height"]
+            #     self.room_allowed_disguises = room_obj.get("allowed_disguises", [])
+            #     self.room_music_trigger = room_obj.get("music_trigger", None)
+            #     Dropdown.all_widgets["room_music_trigger"].selected_option = self.room_music_trigger
+            #     # Update allowed disguises widgets
+            #     for w in allowed_disguises_assets:
+            #         w.toggled = w.key in self.room_allowed_disguises
+            # else:
+            #     self.selected_room_id = None
+                
     def check_valid_room_placement(self) -> None:
         
         self.valid_room_placement = True
@@ -1227,13 +1381,13 @@ class LevelCreator:
         screen_mouse_pos = self.screen_mouse_pos()
         
         for event in all_events:
-            if event.type == pygame.MOUSEWHEEL:
-                attr_name: str = "room_width" if ctrl_pressed else "room_height"
-                setattr(
-                    self,
-                    attr_name,
-                    max(3, getattr(self, attr_name, 0) + event.y)
-                )
+            # if event.type == pygame.MOUSEWHEEL:
+            #     attr_name: str = "room_width" if ctrl_pressed else "room_height"
+            #     setattr(
+            #         self,
+            #         attr_name,
+            #         max(3, getattr(self, attr_name, 0) + event.y)
+            #     )
                 
             if event.type == pygame.MOUSEBUTTONDOWN and mouse_pressed[0]:
                 left_clicked = True
@@ -1345,13 +1499,13 @@ class LevelCreator:
         screen_mouse_pos = self.screen_mouse_pos()
         
         for event in all_events:
-            if event.type == pygame.MOUSEWHEEL:
-                attr_name: str = "room_width" if ctrl_pressed else "room_height"
-                setattr(
-                    self,
-                    attr_name,
-                    max(3, getattr(self, attr_name, 0) + event.y)
-                )
+            # if event.type == pygame.MOUSEWHEEL:
+            #     attr_name: str = "room_width" if ctrl_pressed else "room_height"
+            #     setattr(
+            #         self,
+            #         attr_name,
+            #         max(3, getattr(self, attr_name, 0) + event.y)
+            #     )
                 
             if event.type == pygame.MOUSEBUTTONDOWN and mouse_pressed[0]:
                 left_clicked = True
